@@ -133,6 +133,31 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .q small{font-size:13px;color:var(--mut)}
 </style>
 <section class="wrap"><div class="quick" id="quick"></div></section>
+<style>
+.trend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+@media(min-width:640px){.trend{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tc{border-radius:14px;padding:12px 14px;border:1px solid var(--line)}
+.tc span{display:block;font-size:13px;color:var(--mut)}
+.tc b{display:block;font-size:17px;font-weight:600;line-height:1.25;margin-top:2px}
+.tc small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.warm{color:light-dark(#c2410c,#fb923c)}.cold{color:light-dark(#1d4ed8,#7cb3ff)}.wet{color:var(--rain)}.dry{color:light-dark(#92400e,#e0b070)}
+.tnote{font-size:13px;color:var(--mut);margin:8px 2px 0}
+.wcard{border-bottom:1px solid var(--line);padding:12px 2px 14px}
+.wcard .lean{font-size:19px;font-weight:600;line-height:1.2}
+.wcard .why{font-size:14px;color:var(--mut);margin:2px 0 8px}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;font-size:14px}
+.wgrid span{display:block;font-size:12px;color:var(--mut)}
+.wgrid b{font-weight:600}
+.agree{position:relative;height:8px;border-radius:4px;overflow:hidden;display:flex;margin:6px 0 10px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.agree i{display:block;height:100%}
+.noaa{font-size:13px;margin-top:8px;color:var(--mut)}
+.noaa b{font-weight:600}
+</style>
+<section class="wrap sec" id="trendSec" hidden>
+  <h2>Long-range trend <small>NOAA outlooks</small></h2>
+  <div class="trend" id="trend"></div>
+  <p class="tnote">Odds of warmer/colder and wetter/drier than normal from the NOAA Climate Prediction Center. "Equal chances" means no clear lean.</p>
+</section>
 
 <style>
 .list{padding:8px 0 20px}
@@ -198,11 +223,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .msg{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
 </style>
 <div class="sheet" id="sheet"><div class="pane" role="dialog" aria-label="Choose location">
-  <h3>Location</h3>
+  <h3 id="shTitle">Location</h3><p class="msg" id="shIntro" hidden>Pick where this forecast should be for. It is saved on this phone only.</p>
   <form class="srch" id="srch"><input id="q" placeholder="City or ZIP" autocomplete="off" enterkeyhint="search"><button class="btn">Search</button></form>
   <button class="btn2" id="geo">Use my current location</button>
   <button class="btn2" id="home">Sioux Falls, SD</button>
   <p class="msg" id="msg"></p>
+  <button class="btn2" id="share">Copy a link to this place</button>
   <div class="res" id="res"></div>
   <button class="btn2" id="close" style="text-align:center">Close</button>
 </div></div>
@@ -246,6 +272,18 @@ function collect(j){const out={};if(!j||!j.daily)return out;const t=j.daily.time
     arr.forEach((v,i)=>{if(v==null||Number.isNaN(v))return;const d=t[i];(out[d]??={hi:[],lo:[],pr:[],sn:[]})[g].push(v)})}
   return out}
 
+function memOf(j){if(!j||!j.daily)return null;const t=j.daily.time,P='temperature_2m_max';
+  const m=Object.keys(j.daily).filter(k=>k===P||k.startsWith(P+'_')).map(k=>{const x=k.slice(P.length);return{hi:j.daily[k],lo:j.daily['temperature_2m_min'+x]||[],pr:j.daily['precipitation_sum'+x]||[]}});
+  return{t,m}}
+const CPCS=[['d814','cpc_8_14_day_outlk'],['wk34t','cpc_wk34_temp_outlk'],['wk34p','cpc_wk34_precip_outlk'],['mt','cpc_mthly_temp_outlk'],['mp','cpc_mthly_precip_outlk'],['st','cpc_sea_temp_outlk'],['sp','cpc_sea_precip_outlk']];
+async function getCPC(){const lat=loc.lat,lon=loc.lon,out={};
+  const q=Q({geometry:JSON.stringify({x:lon,y:lat}),geometryType:'esriGeometryPoint',sr:4326,layers:'all',tolerance:0,mapExtent:`${lon-1},${lat-1},${lon+1},${lat+1}`,imageDisplay:'400,400,96',returnGeometry:false,f:'json'});
+  await Promise.allSettled(CPCS.map(async([k,svc])=>{const j=await getJSON(`https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/${svc}/MapServer/identify?${q}`,1);
+    const res=(j.results||[]).map(r=>{const a=r.attributes||{},g=re=>{const kk=Object.keys(a).find(x=>re.test(x));return kk?a[kk]:null};
+      return{layer:r.layerId,name:r.layerName||'',cat:g(/^cat/i),prob:+g(/^prob/i)||null,valid:g(/valid|seas/i)}}).filter(r=>r.cat&&r.cat!=='Null');
+    res.sort((a,b)=>a.layer-b.layer);
+    for(const r of res){const kind=/prec/i.test(r.name)||/precip/.test(svc)?'p':'t';const key=k==='d814'?'d814'+kind:k;if(!out[key])out[key]=r}}));
+  if(!Object.keys(out).length)throw new Error('no outlook');return out}
 async function getNWS(){const p=await getJSON(`https://api.weather.gov/points/${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`);
   const f=await getJSON(p.properties.forecast,3);const out={};
   for(const per of f.properties.periods){const d=per.startTime.slice(0,10);let T=per.temperature;if(per.temperatureUnit==='C')T=T*9/5+32;
@@ -267,7 +305,7 @@ async function getClimo(){const key=`wx90.cl.${loc.lat.toFixed(2)},${loc.lon.toF
   const v=climo(j);ls.set(key,{t:Date.now(),v});return v}
 
 async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;
-  const ck=`wx90.data2.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
+  const ck=`wx90.data3.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
   if(cached&&cached.today===ymd(new Date())){render(cached.D,cached.st,cached.t);if(!force&&Date.now()-cached.t<36e5){busy=false;$('#refresh').style.opacity=1;return}}
   else{$('#nowTxt').textContent='Loading forecast…'}
   const jobs={
@@ -276,8 +314,9 @@ async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=
                  'https://api.open-meteo.com/v1/forecast?'+Q({...base(),daily:DV+',snowfall_sum',forecast_days:16,models:'gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless'})]).then(collect),
     ens:firstOk(['https://ensemble-api.open-meteo.com/v1/ensemble?'+Q({...base(),daily:DV,forecast_days:35,models:'gfs05,ecmwf_ifs025,gem_global,icon_seamless'}),
                  'https://ensemble-api.open-meteo.com/v1/ensemble?'+Q({...base(),daily:DV,forecast_days:35,models:'gfs05'})]).then(collect),
-    sea:getJSON('https://seasonal-api.open-meteo.com/v1/seasonal?'+Q({...base(),daily:DV,forecast_days:100}),3).then(collect),
+    sea:getJSON('https://seasonal-api.open-meteo.com/v1/seasonal?'+Q({...base(),daily:DV,forecast_days:100}),3).then(j=>({pool:collect(j),mem:memOf(j)})),
     cl:getClimo(),
+    cpc:getCPC(),
     day:getJSON('https://api.open-meteo.com/v1/forecast?'+Q({...base(),wind_speed_unit:'mph',forecast_days:14,
       hourly:'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m',
       daily:'weather_code,sunrise,sunset,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,apparent_temperature_min,apparent_temperature_max'}),3)};
@@ -285,6 +324,7 @@ async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=
   for(const k of keys)jobs[k].finally(()=>{done++;if(!rows.length)$('#nowSub').textContent=`${done} of ${keys.length} sources in`}).catch(()=>{});
   const res=await Promise.allSettled(keys.map(k=>jobs[k]));
   const D={},st={};keys.forEach((k,i)=>{st[k]=res[i].status==='fulfilled';D[k]=st[k]?res[i].value:null});
+  if(D.sea){D.seaM=D.sea.mem;D.sea=D.sea.pool}
   if(D.nws){if(D.nws.place&&loc.auto){loc.name=D.nws.place;ls.set('wx90.loc',loc)}D.radar=D.nws.radar;D.nws=D.nws.days}
   if(!st.det&&!st.ens&&!st.sea&&!st.nws){if(!cached){$('#nowTxt').textContent='Could not reach weather sources';$('#nowSub').textContent='Open this page in Safari, not a preview, then tap refresh'}}
   else{const t=Date.now();ls.set(ck,{D,st,t,today:ymd(new Date())});render(D,st,t)}
@@ -296,7 +336,7 @@ function blend(D){const today=ymd(new Date());const dates=[...Array(N)].map((_,i
   dates.slice(0,10).forEach(d=>{const s=sea[d];if(!s)return;const sh=[mean(det[d]?.hi),mean(ens[d]?.hi)].filter(v=>v!=null),sl=[mean(det[d]?.lo),mean(ens[d]?.lo)].filter(v=>v!=null);
     if(sh.length&&s.hi.length)dh.push(mean(s.hi)-mean(sh));if(sl.length&&s.lo.length)dl.push(mean(s.lo)-mean(sl))});
   const cap=v=>Math.max(-12,Math.min(12,v));
-  const off={hi:dh.length>=4?cap(mean(dh)):0,lo:dl.length>=4?cap(mean(dl)):0};
+  const off={hi:dh.length>=4?cap(mean(dh)):0,lo:dl.length>=4?cap(mean(dl)):0};OFF=off;
   return dates.map((d,i)=>{const n=nws[d]||{},de=det[d],en=ens[d],se=sea[d];const c=cl&&cl[mdIdx[d.slice(5)]];
     const norm=c?{hi:c[0],lo:c[1],pop:c[2],pr:c[3]}:null;
     const w={nws:i<7?3:0,det:i<7?3:i<16?3-(i-6)*0.28:0,ens:i<16?2:i<36?1.5:0,sea:i<16?0.5:i<36?1:1,cl:i<7?0:i<16?0.4:i<36?1:0.67};
@@ -328,9 +368,9 @@ function render(D,st,t){rows=blend(D);
   $('#nowSub').textContent=`Today · ${r.pop!=null?Math.round(r.pop/5)*5+'% precip · ':''}updated ${age<1?'just now':age<60?age+' min ago':Math.round(age/60)+' h ago'}`;
   const lab={nws:'NWS 7-day',det:'7 models 16-day',ens:'Ensembles 35-day',sea:'Seasonal 90-day',cl:'30-yr normals'};
   $('#status').innerHTML=Object.keys(lab).map(k=>`<span class="chip ${st[k]?'':'bad'}">${lab[k]}</span>`).join('');
-  DD=D;quick();list();draw();strip();radar(D)}
+  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash()}
 
-let DD=null,sel=0;
+let DD=null,sel=0,OFF={hi:0,lo:0};
 const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorms',96:'Storms with hail',99:'Storms with hail'};
 const hm=s=>{if(!s)return'--';const[h,m]=s.slice(11,16).split(':').map(Number);return`${h%12||12}:${pad(m)} ${h<12?'AM':'PM'}`};
 function strip(){const n=Math.min(14,rows.length);if(sel>=n)sel=0;
@@ -401,6 +441,7 @@ function list(){const vals=rows.flatMap(r=>[r.lo,r.hi,r.spread?.lo[0],r.spread?.
   const mn=Math.floor(Math.min(...vals)),mx=Math.ceil(Math.max(...vals)),pc=v=>((v-mn)/(mx-mn||1)*100).toFixed(2);
   let h='',lastT=-1;
   rows.forEach(r=>{const tr=tierOf(r.i);
+    if(r.i>=35){if((r.i-35)%7===0){if(r.i===35){h+=`<div class="wk"><b>Week by week</b><span class="tier ${TIERS[3][1]}">${TIERS[3][0]}</span></div>`;lastT=3}h+=week(r.i,Math.min(N,r.i+7))}return}
     if(r.i%7===0||tr!==lastT){const end=addDays(r.d,6-(r.i%7));h+=`<div class="wk"><b>${r.i===0?'This week':fmtD(r.d)+' – '+fmtD(end)}</b><span class="tier ${TIERS[tr][1]}">${TIERS[tr][0]}</span></div>`;lastT=tr}
     const dd=parse(r.d),p=r.pop==null?null:Math.round(r.pop/5)*5;
     const sp=r.spread?`<u style="left:${pc(r.spread.lo[0])}%;width:${Math.max(0,pc(r.spread.hi[1])-pc(r.spread.lo[0]))}%"></u>`:'';
@@ -409,8 +450,48 @@ function list(){const vals=rows.flatMap(r=>[r.lo,r.hi,r.spread?.lo[0],r.spread?.
     h+=`<button class="row ${r.i>15?'far':''}" data-i="${r.i}" aria-expanded="false"><span class="dt"><b>${r.i===0?'Today':DOW[dd.getDay()]}</b><small>${fmtD(r.d)}</small></span>
       <span class="pp ${p==null||p<20?'lo':''}">${drop(p||0)}<span class="n">${p==null?'--':p+'%'}<small>${p!=null&&p>=20?r.type:''}</small></span></span>
       <span class="tl n">${r0(r.lo)}°</span><span class="rb">${sp}${bar}${nm}</span><span class="th n">${r0(r.hi)}°</span></button><div class="det" id="det${r.i}" hidden></div>`});
-  $('#list').innerHTML=h}
+  $('#list').innerHTML=h+'<p class="tnote">Past five weeks, daily numbers are not reliable, so these weeks show which way the 51 ECMWF long-range runs lean, plus the official NOAA odds.</p>'}
 
+function catTxt(c,kind){c=String(c||'').toLowerCase();if(c.startsWith('a'))return kind==='t'?['warmer','warm']:['wetter','wet'];if(c.startsWith('b'))return kind==='t'?['colder','cold']:['drier','dry'];if(c.startsWith('n'))return['near normal',''];return['equal chances','']}
+function cpcLine(o,kind){if(!o)return null;const[t,c]=catTxt(o.cat,kind);return t==='equal chances'?{t:'Equal chances',c:'',p:''}:{t:'Leaning '+t,c,p:o.prob?Math.round(o.prob)+'% chance':''}}
+function week(a,b){const rs=rows.slice(a,b),d0=rs[0].d,d1=rs[rs.length-1].d;const M=DD&&DD.seaM;
+  const nh=mean(rs.filter(r=>r.norm).map(r=>r.norm.hi)),nl=mean(rs.filter(r=>r.norm).map(r=>r.norm.lo)),npr=rs.reduce((s,r)=>s+(r.norm?r.norm.pr:0),0);
+  let warm=null,cold=null,prm=null,n=0;
+  if(M&&nh!=null){const idx=rs.map(r=>M.t.indexOf(r.d));if(idx.every(k=>k>=0)){const an=[],tp=[];
+    for(const m of M.m){const v=idx.map((k,j)=>m.hi[k]==null||m.lo[k]==null?null:((m.hi[k]-OFF.hi)+(m.lo[k]-OFF.lo))/2-((rs[j].norm?.hi??nh)+(rs[j].norm?.lo??nl))/2).filter(x=>x!=null);
+      if(v.length>=4)an.push(mean(v));const pv=idx.map(k=>m.pr[k]).filter(x=>x!=null);if(pv.length)tp.push(pv.reduce((s,x)=>s+x,0))}
+    n=an.length;if(n){warm=100*an.filter(x=>x>1).length/n;cold=100*an.filter(x=>x<-1).length/n}if(tp.length)prm=qtl(tp,.5)}}
+  let lean='Near normal',cls='',why='No clear lean in the model runs';
+  if(warm!=null){if(warm>=60){lean=warm>=75?'Likely warmer':'Leaning warmer';cls='warm';why=`${Math.round(warm)}% of ${n} model runs warmer than normal`}
+    else if(cold>=60){lean=cold>=75?'Likely colder':'Leaning colder';cls='cold';why=`${Math.round(cold)}% of ${n} model runs colder than normal`}
+    else why=`Runs split: ${Math.round(warm)}% warmer, ${Math.round(cold)}% colder`}
+  const bar=warm!=null?`<div class="agree" aria-hidden="true"><i style="width:${cold}%;background:#4f7fe0"></i><i style="width:${100-warm-cold}%;background:color-mix(in srgb,currentColor 25%,transparent)"></i><i style="width:${warm}%;background:#ef7d3a"></i></div>`:'';
+  const his=rs.map(r=>r.hi).filter(v=>v!=null),los=rs.map(r=>r.lo).filter(v=>v!=null);
+  const rng=a=>{if(!a.length)return'--';const x=Math.round(Math.min(...a)),y=Math.round(Math.max(...a));return x===y?x+'°':x+'–'+y+'°'};
+  const mon=parse(d0).getMonth(),nextM=(new Date().getMonth()+1)%12;const C=DD&&DD.cpc||{};
+  const src=mon===nextM&&C.mt?['mt','mp','monthly']:C.st?['st','sp','3-month']:null;let noaa='';
+  if(src){const t=cpcLine(C[src[0]],'t'),p=cpcLine(C[src[1]],'p'),v=C[src[0]]?.valid;
+    noaa=`<div class="noaa">NOAA ${src[2]} outlook${v?' ('+esc(v)+')':''}: <b class="${t?.c||''}">${t?esc(t.t.toLowerCase()):'--'}</b>${t&&t.p?' '+t.p:''} · <b class="${p?.c||''}">${p?esc(p.t.toLowerCase()):'--'}</b>${p&&p.p?' '+p.p:''}</div>`}
+  return`<div class="wcard"><div class="dt"><b>${fmtD(d0)} – ${fmtD(d1)}</b></div><div class="lean ${cls}">${lean}</div><div class="why">${why}</div>${bar}
+    <div class="wgrid"><div><span>Highs</span><b class="n">${rng(his)}</b></div><div><span>Lows</span><b class="n">${rng(los)}</b></div>
+    <div><span>Normal</span><b class="n">${r0(nh)}° / ${r0(nl)}°</b></div><div><span>Week precip (runs / normal)</span><b class="n">${prm==null?'--':prm.toFixed(2)} / ${npr.toFixed(2)} in</b></div></div>${noaa}</div>`}
+function trend(D){const C=D.cpc;if(!C){$('#trendSec').hidden=true;return}
+  const cards=[['8–14 days','d814t','d814p'],['Weeks 3–4','wk34t','wk34p'],['Next month','mt','mp'],['Next 3 months','st','sp']].filter(([,a,b])=>C[a]||C[b]);
+  if(!cards.length){$('#trendSec').hidden=true;return}
+  $('#trend').innerHTML=cards.map(([lab,a,b])=>{const t=cpcLine(C[a],'t'),p=cpcLine(C[b],'p'),v=C[a]?.valid||C[b]?.valid;
+    return`<div class="tc"><span>${lab}${v&&!/^\d/.test(String(v))?' · '+esc(v):''}</span><b class="${t?.c||''}">${t?esc(t.t):'--'}</b><small>${t&&t.p?t.p:'temperature'}</small><b class="${p?.c||''}" style="font-size:15px;margin-top:6px">${p?esc(p.t):'--'}</b><small>${p&&p.p?p.p:'precipitation'}</small></div>`}).join('');
+  $('#trendSec').hidden=false}
+const ST={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+const ABBR=Object.fromEntries(Object.entries(ST).map(([a,f])=>[f,a]));
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function setHash(){const s=slug(loc.name);if(!s||s==='my-location')return;try{history.replaceState(null,'','#'+s)}catch(e){}}
+async function fromHash(h){h=decodeURIComponent(h||'').replace(/^#/,'').trim().toLowerCase();if(!h||h===slug(loc.name))return false;
+  let name=h.replace(/-/g,' '),st=null;const parts=h.split('-');
+  if(parts.length>1&&ST[parts[parts.length-1].toUpperCase()]){st=parts.pop().toUpperCase();name=parts.join(' ')}
+  try{const j=await getJSON('https://geocoding-api.open-meteo.com/v1/search?'+Q({name,count:10,language:'en',format:'json'}));const R=j.results||[];
+    const p=(st&&R.find(r=>r.admin1===ST[st]))||R.find(r=>r.country_code==='US')||R[0];if(!p)return false;
+    const a=p.country_code==='US'?(ABBR[p.admin1]||p.admin1):(p.admin1||p.country_code||'');
+    loc={name:`${p.name}${a?', '+a:''}`,lat:p.latitude,lon:p.longitude};ls.set('wx90.loc',loc);return true}catch(e){return false}}
 function detail(i){const r=rows[i];const el=$('#det'+i);
   const dep=r.norm&&r.hi!=null?Math.round((r.hi-r.norm.hi+r.lo-r.norm.lo)/2):null;
   let s='';
@@ -459,7 +540,8 @@ svg.addEventListener('pointerdown',scrub);svg.addEventListener('pointermove',e=>
 
 const sheet=$('#sheet'),msg=$('#msg');
 const setLoc=(l)=>{loc=l;ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
-$('#placeBtn').onclick=()=>{sheet.classList.add('on');msg.textContent='';$('#res').innerHTML=''};
+const openSheet=(first)=>{sheet.classList.add('on');msg.textContent='';$('#res').innerHTML='';$('#shTitle').textContent=first?'Where is this forecast for?':'Location';$('#shIntro').hidden=!first;$('#share').hidden=!!first};
+$('#placeBtn').onclick=()=>openSheet(false);
 $('#close').onclick=()=>sheet.classList.remove('on');
 sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('on')});
 $('#home').onclick=()=>setLoc({...DEF});
@@ -472,12 +554,17 @@ $('#srch').addEventListener('submit',async e=>{e.preventDefault();const q=$('#q'
     $('#res').innerHTML=found.map((p,i)=>`<button data-k="${i}"><b>${esc(p.name)}</b> <small>${esc([p.admin1,p.country_code].filter(Boolean).join(', '))}</small></button>`).join('')}
   catch(x){msg.textContent='Search failed. Check your connection.'}});
 $('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=found[+b.dataset.k];
-  const st=p.country_code==='US'&&p.admin1?({'South Dakota':'SD','North Dakota':'ND','Minnesota':'MN','Iowa':'IA','Nebraska':'NE'}[p.admin1]||p.admin1):(p.admin1||p.country_code||'');
+  const st=p.country_code==='US'&&p.admin1?(ABBR[p.admin1]||p.admin1):(p.admin1||p.country_code||'');
   setLoc({name:`${p.name}${st?', '+st:''}`,lat:p.latitude,lon:p.longitude})});
 $('#refresh').onclick=()=>load(true);
+$('#share').onclick=async()=>{const s=slug(loc.name),u=location.origin+location.pathname+(s&&s!=='my-location'?'#'+s:'');
+  try{await navigator.clipboard.writeText(u);msg.textContent='Link copied: '+u}catch(e){msg.textContent='Copy this link: '+u}};
+addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[];$('#placeName').textContent=loc.name;load(true)}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load(false)});
-$('#placeName').textContent=loc.name;
-load(false);
+(async()=>{let first=false;try{localStorage.setItem('wx90.t','1');first=!localStorage.getItem('wx90.loc')}catch(e){}
+  const viaHash=location.hash.length>1&&await fromHash(location.hash);
+  $('#placeName').textContent=loc.name;load(viaHash);
+  if(first&&!viaHash)openSheet(true)})();
 }
 </script>
 </body></html>

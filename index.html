@@ -96,6 +96,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .rad iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .rlinks{font-size:14px;color:var(--mut);margin:8px 2px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
 .rlinks a{color:var(--acc);min-height:32px;display:inline-flex;align-items:center}
+.roads{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}
+.roads>span{font-size:14px;color:var(--mut);margin-right:2px}
+.roads a{min-width:44px;min-height:40px;padding:0 10px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.roads a.far{font-weight:500;color:var(--mut)}
+.roads a:active{background:color-mix(in srgb,var(--acc) 18%,var(--card))}
 </style>
 <section class="wrap sec">
   <h2>Next two weeks <small>tap a day</small></h2>
@@ -106,6 +111,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <h2>Radar</h2>
   <div class="rad"><iframe id="radar" title="Local precipitation radar" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
   <div class="rlinks"><a id="radFull" href="https://www.ventusky.com/" target="_blank" rel="noopener">Open full Ventusky map</a><a id="radNws" href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar loop</a></div>
+  <nav class="roads" aria-label="Road conditions by state"><span>Roads</span>
+    <a href="https://www.sd511.org/" target="_blank" rel="noopener" aria-label="South Dakota 511">SD</a>
+    <a href="https://511mn.org/" target="_blank" rel="noopener" aria-label="Minnesota 511">MN</a>
+    <a href="https://511ia.org/" target="_blank" rel="noopener" aria-label="Iowa 511">IA</a>
+    <a href="https://511.nebraska.gov/" target="_blank" rel="noopener" aria-label="Nebraska 511">NE</a>
+    <a class="far" href="https://travel.dot.nd.gov/" target="_blank" rel="noopener" aria-label="North Dakota road map">ND</a>
+    <a class="far" href="https://traveler.modot.org/map/" target="_blank" rel="noopener" aria-label="Missouri traveler map">MO</a>
+    <a class="far" href="https://www.kandrive.gov/" target="_blank" rel="noopener" aria-label="Kansas KanDrive">KS</a>
+    <a class="far" href="https://511wi.gov/" target="_blank" rel="noopener" aria-label="Wisconsin 511">WI</a>
+    <a class="far" href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener" aria-label="Illinois road conditions">IL</a>
+  </nav>
 </section>
 
 <style>

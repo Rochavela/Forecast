@@ -64,6 +64,51 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </div></header>
 
 <style>
+.sec h2{font-size:21px;margin:22px 0 10px;font-weight:600;line-height:1.2}
+.sec h2 small{font-size:14px;color:var(--mut);font-weight:500;margin-left:6px}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.chipd{flex:none;scroll-snap-align:start;width:76px;min-height:112px;border-radius:14px;background:var(--card);padding:10px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid transparent}
+.chipd[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.chipd b{font-size:15px;font-weight:600}
+.chipd small{font-size:12px;color:var(--mut)}
+.chipd .hl{font-size:20px;font-weight:600;line-height:1.1;margin-top:4px}
+.chipd .hl span{color:var(--mut);font-size:16px}
+.chipd .pc{font-size:13px;color:var(--rain);font-weight:600;min-height:18px}
+.chipd .pc.lo{color:var(--mut);font-weight:500}
+.day{background:var(--card);border-radius:16px;padding:16px;margin-top:4px}
+.day h3{margin:0;font-size:20px;font-weight:600}
+.day .sum{color:var(--mut);margin:2px 0 12px}
+.dhl{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dhl .n{font-size:40px;font-weight:600;line-height:1}
+.dhl .n span{color:var(--mut);font-size:28px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:14px 0;font-size:15px}
+@media(min-width:560px){.facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.facts span{display:block;font-size:12px;color:var(--mut)}
+.facts b{font-weight:600}
+.hfig{position:relative;height:150px;margin:6px -4px 4px}
+.hfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.nws{font-size:15px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.nws p{margin:0 0 8px}
+.nws b{font-weight:600}
+.dnote{font-size:13px;color:var(--mut);margin:8px 0 0}
+.rad{position:relative;height:min(420px,70vh);border-radius:16px;overflow:hidden;background:var(--card)}
+.rad iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rlinks{font-size:14px;color:var(--mut);margin:8px 2px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.rlinks a{color:var(--acc);min-height:32px;display:inline-flex;align-items:center}
+</style>
+<section class="wrap sec">
+  <h2>Next two weeks <small>tap a day</small></h2>
+  <div class="strip" id="strip" role="tablist" aria-label="Next 14 days"></div>
+  <div class="day" id="day"><p class="sum">Loading…</p></div>
+</section>
+<section class="wrap sec">
+  <h2>Radar</h2>
+  <div class="rad"><iframe id="radar" title="Local precipitation radar" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
+  <div class="rlinks"><a id="radFull" href="https://www.ventusky.com/" target="_blank" rel="noopener">Open full Ventusky map</a><a id="radNws" href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar loop</a></div>
+</section>
+
+<style>
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:18px 0 6px}
 @media(min-width:640px){.quick{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .q{background:var(--card);border-radius:14px;padding:12px 14px}
@@ -189,10 +234,10 @@ async function getNWS(){const p=await getJSON(`https://api.weather.gov/points/${
   const f=await getJSON(p.properties.forecast,3);const out={};
   for(const per of f.properties.periods){const d=per.startTime.slice(0,10);let T=per.temperature;if(per.temperatureUnit==='C')T=T*9/5+32;
     const pop=per.probabilityOfPrecipitation?.value??0;const o=(out[d]??={});
-    if(per.isDaytime){o.hi=T;o.txt=per.shortForecast}else{(out[addDays(d,1)]??={}).lo=T;if(!o.txt)o.txt=per.shortForecast}
+    if(per.isDaytime){o.hi=T;o.txt=per.shortForecast;o.dn=per.name;o.dd=per.detailedForecast}else{(out[addDays(d,1)]??={}).lo=T;if(!o.txt)o.txt=per.shortForecast;o.nn=per.name;o.nd=per.detailedForecast}
     o.pop=Math.max(o.pop??0,pop)}
   const rl=p.properties.relativeLocation?.properties;
-  return{days:out,place:rl?`${rl.city}, ${rl.state}`:null}}
+  return{days:out,place:rl?`${rl.city}, ${rl.state}`:null,radar:p.properties.radarStation||null}}
 
 function climo(j){const t=j.daily.time,H=j.daily.temperature_2m_max,L=j.daily.temperature_2m_min,P=j.daily.precipitation_sum;
   const s=Array.from({length:366},()=>({h:0,l:0,w:0,n:0,p:0}));
@@ -206,7 +251,7 @@ async function getClimo(){const key=`wx90.cl.${loc.lat.toFixed(2)},${loc.lon.toF
   const v=climo(j);ls.set(key,{t:Date.now(),v});return v}
 
 async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;
-  const ck=`wx90.data.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
+  const ck=`wx90.data2.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
   if(cached&&cached.today===ymd(new Date())){render(cached.D,cached.st,cached.t);if(!force&&Date.now()-cached.t<36e5){busy=false;$('#refresh').style.opacity=1;return}}
   else{$('#nowTxt').textContent='Loading forecast…'}
   const jobs={
@@ -216,12 +261,15 @@ async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=
     ens:firstOk(['https://ensemble-api.open-meteo.com/v1/ensemble?'+Q({...base(),daily:DV,forecast_days:35,models:'gfs05,ecmwf_ifs025,gem_global,icon_seamless'}),
                  'https://ensemble-api.open-meteo.com/v1/ensemble?'+Q({...base(),daily:DV,forecast_days:35,models:'gfs05'})]).then(collect),
     sea:getJSON('https://seasonal-api.open-meteo.com/v1/seasonal?'+Q({...base(),daily:DV,forecast_days:100}),3).then(collect),
-    cl:getClimo()};
+    cl:getClimo(),
+    day:getJSON('https://api.open-meteo.com/v1/forecast?'+Q({...base(),wind_speed_unit:'mph',forecast_days:14,
+      hourly:'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m',
+      daily:'weather_code,sunrise,sunset,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,apparent_temperature_min,apparent_temperature_max'}),3)};
   const keys=Object.keys(jobs);let done=0;
   for(const k of keys)jobs[k].finally(()=>{done++;if(!rows.length)$('#nowSub').textContent=`${done} of ${keys.length} sources in`}).catch(()=>{});
   const res=await Promise.allSettled(keys.map(k=>jobs[k]));
   const D={},st={};keys.forEach((k,i)=>{st[k]=res[i].status==='fulfilled';D[k]=st[k]?res[i].value:null});
-  if(D.nws){if(D.nws.place&&loc.auto){loc.name=D.nws.place;ls.set('wx90.loc',loc)}D.nws=D.nws.days}
+  if(D.nws){if(D.nws.place&&loc.auto){loc.name=D.nws.place;ls.set('wx90.loc',loc)}D.radar=D.nws.radar;D.nws=D.nws.days}
   if(!st.det&&!st.ens&&!st.sea&&!st.nws){if(!cached){$('#nowTxt').textContent='Could not reach weather sources';$('#nowSub').textContent='Open this page in Safari, not a preview, then tap refresh'}}
   else{const t=Date.now();ls.set(ck,{D,st,t,today:ymd(new Date())});render(D,st,t)}
   busy=false;$('#refresh').style.opacity=1}
@@ -264,7 +312,61 @@ function render(D,st,t){rows=blend(D);
   $('#nowSub').textContent=`Today · ${r.pop!=null?Math.round(r.pop/5)*5+'% precip · ':''}updated ${age<1?'just now':age<60?age+' min ago':Math.round(age/60)+' h ago'}`;
   const lab={nws:'NWS 7-day',det:'7 models 16-day',ens:'Ensembles 35-day',sea:'Seasonal 90-day',cl:'30-yr normals'};
   $('#status').innerHTML=Object.keys(lab).map(k=>`<span class="chip ${st[k]?'':'bad'}">${lab[k]}</span>`).join('');
-  quick();list();draw()}
+  DD=D;quick();list();draw();strip();radar(D)}
+
+let DD=null,sel=0;
+const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorms',96:'Storms with hail',99:'Storms with hail'};
+const hm=s=>{if(!s)return'--';const[h,m]=s.slice(11,16).split(':').map(Number);return`${h%12||12}:${pad(m)} ${h<12?'AM':'PM'}`};
+function strip(){const n=Math.min(14,rows.length);if(sel>=n)sel=0;
+  $('#strip').innerHTML=rows.slice(0,n).map(r=>{const dd=parse(r.d),p=r.pop==null?null:Math.round(r.pop/5)*5;
+    return`<button class="chipd" role="tab" aria-pressed="${r.i===sel}" data-i="${r.i}"><b>${r.i===0?'Today':DOW[dd.getDay()]}</b><small>${fmtD(r.d)}</small><span class="hl n">${r0(r.hi)}°<span> ${r0(r.lo)}°</span></span><span class="pc ${p==null||p<20?'lo':''}">${p==null?'':p+'%'}</span></button>`}).join('');
+  showDay(sel)}
+function showDay(i){sel=i;const r=rows[i];if(!r)return;
+  for(const b of document.querySelectorAll('.chipd'))b.setAttribute('aria-pressed',String(+b.dataset.i===i));
+  const dj=DD&&DD.day,dl=dj&&dj.daily,k=dl?dl.time.indexOf(r.d):-1,n=(DD&&DD.nws&&DD.nws[r.d])||{};
+  const g=(a)=>k>=0&&dl[a]?dl[a][k]:null;
+  const code=g('weather_code'),dd=parse(r.d),p=r.pop==null?null:Math.round(r.pop/5)*5;
+  const sum=n.txt||(code!=null?WMO[code]||'':'');
+  const pr=g('precipitation_sum'),sn=g('snowfall_sum');
+  const facts=[
+    ['Precip chance',p==null?'--':p+'%'],
+    ['Expected precip',pr==null?'--':(pr<0.01?'None':pr.toFixed(2)+' in')],
+    ['Snowfall',sn==null?'--':(sn<0.05?'None':sn.toFixed(1)+' in')],
+    ['Feels like',g('apparent_temperature_min')==null?'--':`${r0(g('apparent_temperature_min'))}° to ${r0(g('apparent_temperature_max'))}°`],
+    ['Wind / gusts',g('wind_speed_10m_max')==null?'--':`${r0(g('wind_speed_10m_max'))} / ${r0(g('wind_gusts_10m_max'))} mph`],
+    ['Sunrise / sunset',g('sunrise')?`${hm(g('sunrise'))} / ${hm(g('sunset'))}`:'--']];
+  let h=`<h3>${r.i===0?'Today, ':r.i===1?'Tomorrow, ':''}${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dd.getDay()]} ${fmtD(r.d)}</h3><p class="sum">${esc(sum)}</p>
+    <div class="dhl"><span class="n">${r0(r.hi)}°<span> / ${r0(r.lo)}°</span></span>${r.norm?`<span class="dnote">Normal ${r0(r.norm.hi)}° / ${r0(r.norm.lo)}°</span>`:''}</div>
+    <div class="facts">${facts.map(([a,b])=>`<div><span>${a}</span><b class="n">${esc(b)}</b></div>`).join('')}</div>
+    <div class="hfig"><svg id="hchart" role="img" aria-label="Hourly temperature and precipitation chance"></svg></div>`;
+  if(n.dd||n.nd)h+=`<div class="nws">${n.dd?`<p><b>${esc(n.dn||'Day')}:</b> ${esc(n.dd)}</p>`:''}${n.nd?`<p><b>${esc(n.nn||'Night')}:</b> ${esc(n.nd)}</p>`:''}<p class="dnote">From the National Weather Service</p></div>`;
+  else if(r.i>=7)h+=`<p class="dnote">Beyond the NWS 7-day forecast, so this day uses the model blend.</p>`;
+  $('#day').innerHTML=h;drawH()}
+function drawH(){const s=$('#hchart');if(!s||!DD||!DD.day)return;const hr=DD.day.hourly,d=rows[sel].d;
+  const idx=hr.time.map((t,j)=>t.startsWith(d)?j:-1).filter(j=>j>=0);if(!idx.length){s.innerHTML='';return}
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;const L=4,R=4,T=18,B=18,ph=34;
+  const tv=idx.map(j=>hr.temperature_2m[j]).filter(v=>v!=null);if(!tv.length)return;
+  let mn=Math.min(...tv),mx=Math.max(...tv);if(mx-mn<6){mn-=3;mx+=3}
+  const x=k=>L+(W-L-R)*(k+.5)/idx.length,ty=H-B-ph-8,y=v=>T+(ty-T)*(1-(v-mn)/(mx-mn));
+  let g='';const bw=Math.max(2,(W-L-R)/idx.length-2);
+  idx.forEach((j,k)=>{const pp=hr.precipitation_probability[j];if(pp==null)return;const hh=ph*pp/100;const snow=(hr.snowfall[j]||0)>0||(hr.temperature_2m[j]??40)<=32;
+    g+=`<rect x="${(x(k)-bw/2).toFixed(1)}" y="${(H-B-hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${snow?'#7d8fd9':'#1f8fd0'}" fill-opacity="${pp>=40?.9:.45}"/>`});
+  g+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="currentColor" stroke-opacity=".2"/>`;
+  const pts=idx.map((j,k)=>hr.temperature_2m[j]==null?null:[x(k),y(hr.temperature_2m[j])]).filter(Boolean);
+  g+=`<path d="${pts.map((p,k)=>(k?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('')}" fill="none" stroke="${tcol(mean(tv))}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  idx.forEach((j,k)=>{const hh=+hr.time[j].slice(11,13);if(hh%6)return;const v=hr.temperature_2m[j];
+    g+=`<circle cx="${x(k)}" cy="${y(v)}" r="3" fill="currentColor"/><text x="${x(k)}" y="${y(v)-7}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${r0(v)}°</text><text x="${x(k)}" y="${H-4}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${hh===0?'12a':hh===12?'12p':hh<12?hh+'a':(hh-12)+'p'}</text>`});
+  s.innerHTML=g}
+new ResizeObserver(drawH).observe($('#day'));
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('.chipd');if(b)showDay(+b.dataset.i)});
+$('#strip').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const n=Math.max(0,Math.min(13,sel+(e.key==='ArrowRight'?1:-1)));showDay(n);const b=document.querySelector(`.chipd[data-i="${n}"]`);b&&(b.focus(),b.scrollIntoView({block:'nearest',inline:'nearest'}))});
+let radKey='';
+function radar(D){const z=narrowZoom(),src=`https://embed.ventusky.com/?p=${loc.lat.toFixed(3)};${loc.lon.toFixed(3)};${z}&l=radar`;
+  if(src!==radKey){radKey=src;$('#radar').src=src}
+  $('#radFull').href=`https://www.ventusky.com/?p=${loc.lat.toFixed(3)};${loc.lon.toFixed(3)};${z}&l=radar`;
+  const st=D.radar;$('#radNws').href=st?`https://radar.weather.gov/station/${encodeURIComponent(st)}/standard`:'https://radar.weather.gov/';
+  $('#radNws').textContent=st?`NWS radar loop (${st})`:'NWS radar';}
+function narrowZoom(){return innerWidth<500?7:8}
 
 function quick(){const n30=rows.slice(0,30).filter(r=>r.norm&&r.hi!=null);
   const dep=n30.length?mean(n30.map(r=>(r.hi-r.norm.hi+r.lo-r.norm.lo)/2)):null;

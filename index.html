@@ -48,12 +48,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .status{font-size:13px;color:var(--mut);padding-bottom:12px;display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .chip.bad{text-decoration:line-through;opacity:.6}
+.alerts:empty{display:none}
+.alerts{display:grid;gap:6px;margin:2px 0 8px}
+.al{border-radius:12px;padding:0;background:#f6c343;color:#1b1400}
+.al.sev{background:#c62828;color:#fff}.al.mod{background:#ef8a1f;color:#1b0d00}
+.al summary{list-style:none;cursor:pointer;padding:10px 12px;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;line-height:1.25}
+.al summary::-webkit-details-marker{display:none}
+.al summary small{font-weight:500;opacity:.85;font-size:14px;margin-left:auto;white-space:nowrap}
+.al .body{padding:0 12px 12px;font-size:14px;line-height:1.45;white-space:pre-line;max-height:50vh;overflow:auto}
+.al .body b{display:block;margin-top:8px}
 </style>
 <header class="top"><div class="wrap">
   <div class="bar">
     <button class="place" id="placeBtn" aria-label="Change location"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg><span id="placeName">Sioux Falls, SD</span></button>
     <button class="ibtn" id="refresh" aria-label="Refresh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   </div>
+  <div class="alerts" id="alerts" aria-live="polite"></div>
   <div class="now">
     <div class="big n" id="nowHi">--°<small id="nowLo"> / --°</small></div>
     <div class="nowtx"><b id="nowTxt">Loading forecast…</b><span id="nowSub">Pulling every free source</span></div>
@@ -92,6 +102,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .nws p{margin:0 0 8px}
 .nws b{font-weight:600}
 .dnote{font-size:13px;color:var(--mut);margin:8px 0 0}
+.recs{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin:12px 0 4px;color:var(--mut)}.recs span:last-child{flex-basis:100%;font-size:13px}
+.recs b{color:var(--ink);font-weight:600}
 .rad{position:relative;height:min(420px,70vh);border-radius:16px;overflow:hidden;background:var(--card)}
 .rad iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .rlinks{font-size:14px;color:var(--mut);margin:8px 2px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
@@ -156,7 +168,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <section class="wrap sec" id="trendSec" hidden>
   <h2>Long-range trend <small>NOAA outlooks</small></h2>
   <div class="trend" id="trend"></div>
-  <p class="tnote">Odds of warmer/colder and wetter/drier than normal from the NOAA Climate Prediction Center. "Equal chances" means no clear lean.</p>
+  <p class="tnote">Odds of warmer/colder and wetter/drier than normal from the NOAA Climate Prediction Center. "Equal chances" means no clear lean. Drought status from the U.S. Drought Monitor, updated Thursdays.</p>
 </section>
 
 <style>
@@ -196,6 +208,24 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .about ul{padding-left:18px;margin:8px 0}
 .about a{color:var(--acc)}
 </style>
+<style>
+.more{padding:6px 0 26px}
+.more h2{font-size:17px;margin:0 0 8px;font-weight:600}
+.mlinks{display:flex;flex-wrap:wrap;gap:6px}
+.mlinks a{min-height:40px;padding:0 12px;border-radius:10px;display:inline-flex;align-items:center;background:var(--card);color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+.mlinks a:active{background:color-mix(in srgb,var(--acc) 18%,var(--card))}
+</style>
+<section class="wrap more"><h2>More weather</h2><div class="mlinks" id="mlinks">
+  <a id="nwsOffice" href="https://www.weather.gov/" target="_blank" rel="noopener">Local NWS office</a>
+  <a href="https://www.sdstate.edu/agricultural-biosystems-engineering/state-climatologist" target="_blank" rel="noopener">SD State Climate Office</a>
+  <a href="https://hprcc.unl.edu/" target="_blank" rel="noopener">High Plains Climate Center</a>
+  <a href="https://mrcc.purdue.edu/" target="_blank" rel="noopener">Midwestern Climate Center</a>
+  <a href="https://water.noaa.gov/" target="_blank" rel="noopener">River forecasts</a>
+  <a href="https://droughtmonitor.unl.edu/" target="_blank" rel="noopener">Drought Monitor</a>
+  <a href="https://www.cpc.ncep.noaa.gov/" target="_blank" rel="noopener">NOAA outlooks</a>
+  <a href="https://www.pivotalweather.com/model.php" target="_blank" rel="noopener">Pivotal Weather models</a>
+  <a href="https://weather.cod.edu/forecast/" target="_blank" rel="noopener">College of DuPage models</a>
+</div></section>
 <footer class="about"><div class="wrap">
   <h2>How this forecast is built</h2>
   <p>Each day blends every free source that reaches that far out, weighting the sharper short-range sources early and leaning toward the 30-year normal as the lead time grows.</p>
@@ -206,7 +236,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <li><b>Days 36–90:</b> ECMWF seasonal ensemble (51 members), adjusted for its bias against the near-term models and blended 60/40 with the 1996–2025 normal.</li>
   </ul>
   <p>Grey bars behind each row show the likely range (10th to 90th percentile); the tick marks the normal high. Past about two weeks, read the numbers as "warmer or colder than normal" rather than an exact temperature.</p>
-  <p>Data: <a href="https://www.weather.gov">NWS</a> and <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). Refreshes when opened if older than an hour.</p>
+  <p>Data: <a href="https://www.weather.gov">NWS</a> (forecasts, alerts), <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), NOAA Climate Prediction Center, U.S. Drought Monitor, and Regional Climate Centers ACIS (daily records). Refreshes when opened if older than an hour.</p>
 </div></footer>
 
 <style>
@@ -284,6 +314,31 @@ async function getCPC(){const lat=loc.lat,lon=loc.lon,out={};
     res.sort((a,b)=>a.layer-b.layer);
     for(const r of res){const kind=/prec/i.test(r.name)||/precip/.test(svc)?'p':'t';const key=k==='d814'?'d814'+kind:k;if(!out[key])out[key]=r}}));
   if(!Object.keys(out).length)throw new Error('no outlook');return out}
+async function getDrought(){const j=await getJSON('https://services5.arcgis.com/0OTVzJS4K09zlixn/ArcGIS/rest/services/USDM_current/FeatureServer/0/query?'+Q({geometry:`${loc.lon},${loc.lat}`,geometryType:'esriGeometryPoint',inSR:4326,spatialRel:'esriSpatialRelIntersects',outFields:'DM,MapDate,ValidStart',returnGeometry:false,f:'json'}),2);
+  if(j.error)throw new Error('drought');const f=(j.features||[]).map(x=>x.attributes||{});
+  const dm=f.length?Math.max(...f.map(a=>+a.DM).filter(v=>!isNaN(v))):-1;const dt=f.map(a=>a.MapDate||a.ValidStart).find(Boolean)||null;
+  return{dm:isFinite(dm)?dm:-1,date:dt}}
+async function loadAlerts(){const el=$('#alerts'),at=loc;try{const j=await getJSON(`https://api.weather.gov/alerts/active?point=${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`,2);
+    if(at!==loc)return;const SEV={Extreme:0,Severe:1,Moderate:2,Minor:3,Unknown:4};
+    const a=(j.features||[]).map(f=>f.properties).filter(p=>p&&p.event&&p.status!=='Test').sort((x,y)=>(SEV[x.severity]??4)-(SEV[y.severity]??4));
+    const until=p=>{const t=p.ends||p.expires;if(!t)return'';const d=new Date(t);if(isNaN(d))return'';const h=d.getHours();return'until '+DOW[d.getDay()]+' '+(h%12||12)+(d.getMinutes()?':'+pad(d.getMinutes()):'')+(h<12?' AM':' PM')};
+    el.innerHTML=a.slice(0,4).map(p=>{const c=p.severity==='Extreme'||p.severity==='Severe'?'sev':p.severity==='Moderate'?'mod':'';
+      return`<details class="al ${c}"><summary><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg>${esc(p.event)}<small>${esc(until(p))}</small></summary><div class="body">${p.headline?esc(p.headline)+'\n':''}${esc((p.description||'').trim())}${p.instruction?'<b>What to do</b>'+esc(p.instruction.trim()):''}</div></details>`}).join('')}
+  catch(e){if(at===loc)el.innerHTML=''}}
+let REC=null;
+async function getRecords(){const key=`wx90.rec.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const c=ls.get(key);if(c&&Date.now()-c.t<30*864e5)return c.v;
+  const lat=loc.lat,lon=loc.lon;let st=null;
+  for(const w of[1.2,3]){const m=await getJSON('https://data.rcc-acis.org/StnMeta?params='+encodeURIComponent(JSON.stringify({bbox:`${(lon-w*1.4).toFixed(2)},${(lat-w).toFixed(2)},${(lon+w*1.4).toFixed(2)},${(lat+w).toFixed(2)}`,meta:'name,sids,ll'})),2);
+    const th=(m.meta||[]).map(x=>{const id=(x.sids||[]).find(v=>/\s9$/.test(v)||/thr(\s|$)/i.test(v));return id&&x.ll?{name:x.name,id:id.split(' ')[0],d:Math.hypot((x.ll[0]-lon)*Math.cos(lat*Math.PI/180),x.ll[1]-lat)}:null}).filter(Boolean).sort((a,b)=>a.d-b.d);
+    if(th.length){st=th[0];break}}
+  if(!st)throw new Error('no station');
+  const j=await getJSON('https://data.rcc-acis.org/StnData?params='+encodeURIComponent(JSON.stringify({sid:st.id,sdate:'por',edate:ymd(new Date()),elems:'maxt,mint'})),2);
+  const rec={};let y0=null;
+  for(const r of j.data||[]){const md=r[0].slice(5),yr=+r[0].slice(0,4),hi=parseFloat(r[1]),lo=parseFloat(r[2]);const o=(rec[md]??=[null,null,null,null]);
+    if(!isNaN(hi)){if(y0==null)y0=yr;if(o[0]==null||hi>=o[0]){o[0]=hi;o[1]=yr}}
+    if(!isNaN(lo)){if(y0==null)y0=yr;if(o[2]==null||lo<=o[2]){o[2]=lo;o[3]=yr}}}
+  const nm=(j.meta&&j.meta.name||st.name||'').replace(/\s+(Area|AREA)$/,'');
+  const v={name:nm,since:y0,rec};ls.set(key,{t:Date.now(),v});return v}
 async function getNWS(){const p=await getJSON(`https://api.weather.gov/points/${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`);
   const f=await getJSON(p.properties.forecast,3);const out={};
   for(const per of f.properties.periods){const d=per.startTime.slice(0,10);let T=per.temperature;if(per.temperatureUnit==='C')T=T*9/5+32;
@@ -291,7 +346,7 @@ async function getNWS(){const p=await getJSON(`https://api.weather.gov/points/${
     if(per.isDaytime){o.hi=T;o.txt=per.shortForecast;o.dn=per.name;o.dd=per.detailedForecast}else{(out[addDays(d,1)]??={}).lo=T;if(!o.txt)o.txt=per.shortForecast;o.nn=per.name;o.nd=per.detailedForecast}
     o.pop=Math.max(o.pop??0,pop)}
   const rl=p.properties.relativeLocation?.properties;
-  return{days:out,place:rl?`${rl.city}, ${rl.state}`:null,radar:p.properties.radarStation||null}}
+  return{days:out,place:rl?`${rl.city}, ${rl.state}`:null,radar:p.properties.radarStation||null,cwa:p.properties.cwa||p.properties.gridId||null}}
 
 function climo(j){const t=j.daily.time,H=j.daily.temperature_2m_max,L=j.daily.temperature_2m_min,P=j.daily.precipitation_sum;
   const s=Array.from({length:366},()=>({h:0,l:0,w:0,n:0,p:0}));
@@ -304,8 +359,8 @@ async function getClimo(){const key=`wx90.cl.${loc.lat.toFixed(2)},${loc.lon.toF
   const j=await getJSON('https://archive-api.open-meteo.com/v1/archive?'+Q({...base(),start_date:'1996-01-01',end_date:'2025-12-31',daily:DV}),3);
   const v=climo(j);ls.set(key,{t:Date.now(),v});return v}
 
-async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;
-  const ck=`wx90.data3.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
+async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;loadAlerts();
+  const ck=`wx90.data4.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
   if(cached&&cached.today===ymd(new Date())){render(cached.D,cached.st,cached.t);if(!force&&Date.now()-cached.t<36e5){busy=false;$('#refresh').style.opacity=1;return}}
   else{$('#nowTxt').textContent='Loading forecast…'}
   const jobs={
@@ -317,6 +372,7 @@ async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=
     sea:getJSON('https://seasonal-api.open-meteo.com/v1/seasonal?'+Q({...base(),daily:DV,forecast_days:100}),3).then(j=>({pool:collect(j),mem:memOf(j)})),
     cl:getClimo(),
     cpc:getCPC(),
+    dm:getDrought(),
     day:getJSON('https://api.open-meteo.com/v1/forecast?'+Q({...base(),wind_speed_unit:'mph',forecast_days:14,
       hourly:'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m',
       daily:'weather_code,sunrise,sunset,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,apparent_temperature_min,apparent_temperature_max'}),3)};
@@ -325,7 +381,7 @@ async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=
   const res=await Promise.allSettled(keys.map(k=>jobs[k]));
   const D={},st={};keys.forEach((k,i)=>{st[k]=res[i].status==='fulfilled';D[k]=st[k]?res[i].value:null});
   if(D.sea){D.seaM=D.sea.mem;D.sea=D.sea.pool}
-  if(D.nws){if(D.nws.place&&loc.auto){loc.name=D.nws.place;ls.set('wx90.loc',loc)}D.radar=D.nws.radar;D.nws=D.nws.days}
+  if(D.nws){if(D.nws.place&&loc.auto){loc.name=D.nws.place;ls.set('wx90.loc',loc)}D.radar=D.nws.radar;D.cwa=D.nws.cwa;D.nws=D.nws.days}
   if(!st.det&&!st.ens&&!st.sea&&!st.nws){if(!cached){$('#nowTxt').textContent='Could not reach weather sources';$('#nowSub').textContent='Open this page in Safari, not a preview, then tap refresh'}}
   else{const t=Date.now();ls.set(ck,{D,st,t,today:ymd(new Date())});render(D,st,t)}
   busy=false;$('#refresh').style.opacity=1}
@@ -368,7 +424,9 @@ function render(D,st,t){rows=blend(D);
   $('#nowSub').textContent=`Today · ${r.pop!=null?Math.round(r.pop/5)*5+'% precip · ':''}updated ${age<1?'just now':age<60?age+' min ago':Math.round(age/60)+' h ago'}`;
   const lab={nws:'NWS 7-day',det:'7 models 16-day',ens:'Ensembles 35-day',sea:'Seasonal 90-day',cl:'30-yr normals'};
   $('#status').innerHTML=Object.keys(lab).map(k=>`<span class="chip ${st[k]?'':'bad'}">${lab[k]}</span>`).join('');
-  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash()}
+  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash();
+  $('#nwsOffice').href=D.cwa?`https://www.weather.gov/${String(D.cwa).toLowerCase()}/`:'https://www.weather.gov/';$('#nwsOffice').textContent=D.cwa?`NWS ${D.cwa} office`:'Local NWS office';
+  const rk=loc;getRecords().then(v=>{if(rk!==loc)return;REC=v;showDay(sel)}).catch(()=>{})}
 
 let DD=null,sel=0,OFF={hi:0,lo:0};
 const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorms',96:'Storms with hail',99:'Storms with hail'};
@@ -393,6 +451,7 @@ function showDay(i){sel=i;const r=rows[i];if(!r)return;
     ['Sunrise / sunset',g('sunrise')?`${hm(g('sunrise'))} / ${hm(g('sunset'))}`:'--']];
   let h=`<h3>${r.i===0?'Today, ':r.i===1?'Tomorrow, ':''}${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dd.getDay()]} ${fmtD(r.d)}</h3><p class="sum">${esc(sum)}</p>
     <div class="dhl"><span class="n">${r0(r.hi)}°<span> / ${r0(r.lo)}°</span></span>${r.norm?`<span class="dnote">Normal ${r0(r.norm.hi)}° / ${r0(r.norm.lo)}°</span>`:''}</div>
+    ${(()=>{const R=REC&&REC.rec[r.d.slice(5)];if(!R)return'';return`<div class="recs"><span>Record high <b class="n">${r0(R[0])}°</b> (${R[1]})</span><span>Record low <b class="n">${r0(R[2])}°</b> (${R[3]})</span><span>${esc(REC.name)}${REC.since?', since '+REC.since:''}</span></div>`})()}
     <div class="facts">${facts.map(([a,b])=>`<div><span>${a}</span><b class="n">${esc(b)}</b></div>`).join('')}</div>
     <div class="hfig"><svg id="hchart" role="img" aria-label="Hourly temperature and precipitation chance"></svg></div>`;
   if(n.dd||n.nd)h+=`<div class="nws">${n.dd?`<p><b>${esc(n.dn||'Day')}:</b> ${esc(n.dd)}</p>`:''}${n.nd?`<p><b>${esc(n.nn||'Night')}:</b> ${esc(n.nd)}</p>`:''}<p class="dnote">From the National Weather Service</p></div>`;
@@ -475,11 +534,12 @@ function week(a,b){const rs=rows.slice(a,b),d0=rs[0].d,d1=rs[rs.length-1].d;cons
   return`<div class="wcard"><div class="dt"><b>${fmtD(d0)} – ${fmtD(d1)}</b></div><div class="lean ${cls}">${lean}</div><div class="why">${why}</div>${bar}
     <div class="wgrid"><div><span>Highs</span><b class="n">${rng(his)}</b></div><div><span>Lows</span><b class="n">${rng(los)}</b></div>
     <div><span>Normal</span><b class="n">${r0(nh)}° / ${r0(nl)}°</b></div><div><span>Week precip (runs / normal)</span><b class="n">${prm==null?'--':prm.toFixed(2)} / ${npr.toFixed(2)} in</b></div></div>${noaa}</div>`}
-function trend(D){const C=D.cpc;if(!C){$('#trendSec').hidden=true;return}
+function trend(D){const C=D.cpc||{};
   const cards=[['8–14 days','d814t','d814p'],['Weeks 3–4','wk34t','wk34p'],['Next month','mt','mp'],['Next 3 months','st','sp']].filter(([,a,b])=>C[a]||C[b]);
-  if(!cards.length){$('#trendSec').hidden=true;return}
+  const DMN=['Abnormally dry','Moderate drought','Severe drought','Extreme drought','Exceptional drought'];
+  if(!cards.length&&!D.dm){$('#trendSec').hidden=true;return}
   $('#trend').innerHTML=cards.map(([lab,a,b])=>{const t=cpcLine(C[a],'t'),p=cpcLine(C[b],'p'),v=C[a]?.valid||C[b]?.valid;
-    return`<div class="tc"><span>${lab}${v&&!/^\d/.test(String(v))?' · '+esc(v):''}</span><b class="${t?.c||''}">${t?esc(t.t):'--'}</b><small>${t&&t.p?t.p:'temperature'}</small><b class="${p?.c||''}" style="font-size:15px;margin-top:6px">${p?esc(p.t):'--'}</b><small>${p&&p.p?p.p:'precipitation'}</small></div>`}).join('');
+    return`<div class="tc"><span>${lab}${v&&!/^\d/.test(String(v))?' · '+esc(v):''}</span><b class="${t?.c||''}">${t?esc(t.t):'--'}</b><small>${t&&t.p?t.p:'temperature'}</small><b class="${p?.c||''}" style="font-size:15px;margin-top:6px">${p?esc(p.t):'--'}</b><small>${p&&p.p?p.p:'precipitation'}</small></div>`}).join('')+(D.dm?`<div class="tc"><span>Drought now</span><b class="${D.dm.dm>=1?'dry':''}">${D.dm.dm>=0?DMN[D.dm.dm]:'No drought'}</b><small>${D.dm.dm>=0?'D'+D.dm.dm+' · ':''}U.S. Drought Monitor${D.dm.date?' · '+fmtD(ymd(new Date(D.dm.date))):''}</small></div>`:'');
   $('#trendSec').hidden=false}
 const ST={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
 const ABBR=Object.fromEntries(Object.entries(ST).map(([a,f])=>[f,a]));
@@ -539,7 +599,7 @@ function scrub(e){if(!geo||!rows.length)return;const b=svg.getBoundingClientRect
 svg.addEventListener('pointerdown',scrub);svg.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'&&!e.buttons&&e.pressure===0)return;scrub(e)});
 
 const sheet=$('#sheet'),msg=$('#msg');
-const setLoc=(l)=>{loc=l;ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
+const setLoc=(l)=>{loc=l;REC=null;$('#alerts').innerHTML='';ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
 const openSheet=(first)=>{sheet.classList.add('on');msg.textContent='';$('#res').innerHTML='';$('#shTitle').textContent=first?'Where is this forecast for?':'Location';$('#shIntro').hidden=!first;$('#share').hidden=!!first};
 $('#placeBtn').onclick=()=>openSheet(false);
 $('#close').onclick=()=>sheet.classList.remove('on');
@@ -559,7 +619,7 @@ $('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('#refresh').onclick=()=>load(true);
 $('#share').onclick=async()=>{const s=slug(loc.name),u=location.origin+location.pathname+(s&&s!=='my-location'?'#'+s:'');
   try{await navigator.clipboard.writeText(u);msg.textContent='Link copied: '+u}catch(e){msg.textContent='Copy this link: '+u}};
-addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[];$('#placeName').textContent=loc.name;load(true)}});
+addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[];REC=null;$('#alerts').innerHTML='';$('#placeName').textContent=loc.name;load(true)}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load(false)});
 (async()=>{let first=false;try{localStorage.setItem('wx90.t','1');first=!localStorage.getItem('wx90.loc')}catch(e){}
   const viaHash=location.hash.length>1&&await fromHash(location.hash);

@@ -123,17 +123,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <h2>Radar</h2>
   <div class="rad"><iframe id="radar" title="Local precipitation radar" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
   <div class="rlinks"><a id="radFull" href="https://www.ventusky.com/" target="_blank" rel="noopener">Open full Ventusky map</a><a id="radNws" href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar loop</a></div>
-  <nav class="roads" aria-label="Road conditions by state"><span>Roads</span>
-    <a href="https://www.sd511.org/" target="_blank" rel="noopener" aria-label="South Dakota 511">SD</a>
-    <a href="https://511mn.org/" target="_blank" rel="noopener" aria-label="Minnesota 511">MN</a>
-    <a href="https://511ia.org/" target="_blank" rel="noopener" aria-label="Iowa 511">IA</a>
-    <a href="https://511.nebraska.gov/" target="_blank" rel="noopener" aria-label="Nebraska 511">NE</a>
-    <a class="far" href="https://travel.dot.nd.gov/" target="_blank" rel="noopener" aria-label="North Dakota road map">ND</a>
-    <a class="far" href="https://traveler.modot.org/map/" target="_blank" rel="noopener" aria-label="Missouri traveler map">MO</a>
-    <a class="far" href="https://www.kandrive.gov/" target="_blank" rel="noopener" aria-label="Kansas KanDrive">KS</a>
-    <a class="far" href="https://511wi.gov/" target="_blank" rel="noopener" aria-label="Wisconsin 511">WI</a>
-    <a class="far" href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener" aria-label="Illinois road conditions">IL</a>
-  </nav>
+  <nav class="roads" id="roads" aria-label="Road conditions by state"><span>Roads</span></nav>
 </section>
 
 <style>
@@ -424,7 +414,7 @@ function render(D,st,t){rows=blend(D);
   $('#nowSub').textContent=`Today · ${r.pop!=null?Math.round(r.pop/5)*5+'% precip · ':''}updated ${age<1?'just now':age<60?age+' min ago':Math.round(age/60)+' h ago'}`;
   const lab={nws:'NWS 7-day',det:'7 models 16-day',ens:'Ensembles 35-day',sea:'Seasonal 90-day',cl:'30-yr normals'};
   $('#status').innerHTML=Object.keys(lab).map(k=>`<span class="chip ${st[k]?'':'bad'}">${lab[k]}</span>`).join('');
-  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash();
+  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash();roads();
   $('#nwsOffice').href=D.cwa?`https://www.weather.gov/${String(D.cwa).toLowerCase()}/`:'https://www.weather.gov/';$('#nwsOffice').textContent=D.cwa?`NWS ${D.cwa} office`:'Local NWS office';
   const rk=loc;getRecords().then(v=>{if(rk!==loc)return;REC=v;showDay(sel)}).catch(()=>{})}
 
@@ -482,6 +472,12 @@ function radar(D){const z=narrowZoom(),src=`https://embed.ventusky.com/?p=${loc.
   const st=D.radar;$('#radNws').href=st?`https://radar.weather.gov/station/${encodeURIComponent(st)}/standard`:'https://radar.weather.gov/';
   $('#radNws').textContent=st?`NWS radar loop (${st})`:'NWS radar';}
 function narrowZoom(){return innerWidth<500?7:8}
+const ROADS=[['SD','South Dakota 511','https://www.sd511.org/',44.4,-100.2],['MN','Minnesota 511','https://511mn.org/',46.3,-94.3],['IA','Iowa 511','https://511ia.org/',42.07,-93.5],['NE','Nebraska 511','https://511.nebraska.gov/',41.5,-99.8],['ND','North Dakota road map','https://travel.dot.nd.gov/',47.5,-100.5],['MO','Missouri traveler map','https://traveler.modot.org/map/',38.4,-92.5],['KS','Kansas KanDrive','https://www.kandrive.gov/',38.5,-98.4],['WI','Wisconsin 511','https://511wi.gov/',44.6,-89.9],['IL','Illinois road conditions','https://www.gettingaroundillinois.com/',40.0,-89.2]];
+function roads(){const m=/,\s*([A-Z]{2})$/.exec(loc.name||''),home=m&&ST[m[1]]?m[1]:null,ck=Math.cos(loc.lat*Math.PI/180);
+  let L=ROADS.map(r=>({ab:r[0],lab:r[1],url:r[2],d:Math.hypot((r[4]-loc.lon)*ck,r[3]-loc.lat)})).sort((a,b)=>a.d-b.d);
+  if(home){const i=L.findIndex(r=>r.ab===home);if(i>=0)L.unshift(L.splice(i,1)[0]);else L.unshift({ab:home,lab:ST[home]+' road information',url:`https://www.fhwa.dot.gov/trafficinfo/${home.toLowerCase()}.htm`,d:0})}
+  const near=4;
+  $('#roads').innerHTML='<span>Roads</span>'+L.map((r,i)=>`<a class="${i>=near?'far':''}" href="${r.url}" target="_blank" rel="noopener" aria-label="${esc(r.lab)}">${r.ab}</a>`).join('')}
 
 function quick(){const n30=rows.slice(0,30).filter(r=>r.norm&&r.hi!=null);
   const dep=n30.length?mean(n30.map(r=>(r.hi-r.norm.hi+r.lo-r.norm.lo)/2)):null;
@@ -623,7 +619,7 @@ addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load(false)});
 (async()=>{let first=false;try{localStorage.setItem('wx90.t','1');first=!localStorage.getItem('wx90.loc')}catch(e){}
   const viaHash=location.hash.length>1&&await fromHash(location.hash);
-  $('#placeName').textContent=loc.name;load(viaHash);
+  $('#placeName').textContent=loc.name;roads();load(viaHash);
   if(first&&!viaHash)openSheet(true)})();
 }
 </script>

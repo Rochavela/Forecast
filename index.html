@@ -207,9 +207,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </style>
 <section class="wrap more"><h2>More weather</h2><div class="mlinks" id="mlinks">
   <a id="nwsOffice" href="https://www.weather.gov/" target="_blank" rel="noopener">Local NWS office</a>
-  <a href="https://www.sdstate.edu/agricultural-biosystems-engineering/state-climatologist" target="_blank" rel="noopener">SD State Climate Office</a>
-  <a href="https://hprcc.unl.edu/" target="_blank" rel="noopener">High Plains Climate Center</a>
-  <a href="https://mrcc.purdue.edu/" target="_blank" rel="noopener">Midwestern Climate Center</a>
+  <a id="sco" href="https://stateclimate.org/" target="_blank" rel="noopener">State climate offices</a>
+  <a id="rcc" href="https://www.ncei.noaa.gov/regional" target="_blank" rel="noopener">Regional Climate Centers</a>
   <a href="https://water.noaa.gov/" target="_blank" rel="noopener">River forecasts</a>
   <a href="https://droughtmonitor.unl.edu/" target="_blank" rel="noopener">Drought Monitor</a>
   <a href="https://www.cpc.ncep.noaa.gov/" target="_blank" rel="noopener">NOAA outlooks</a>
@@ -246,7 +245,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <h3 id="shTitle">Location</h3><p class="msg" id="shIntro" hidden>Pick where this forecast should be for. It is saved on this phone only.</p>
   <form class="srch" id="srch"><input id="q" placeholder="City or ZIP" autocomplete="off" enterkeyhint="search"><button class="btn">Search</button></form>
   <button class="btn2" id="geo">Use my current location</button>
-  <button class="btn2" id="home">Sioux Falls, SD</button>
+  <div id="recent"></div>
   <p class="msg" id="msg"></p>
   <button class="btn2" id="share">Copy a link to this place</button>
   <div class="res" id="res"></div>
@@ -414,7 +413,7 @@ function render(D,st,t){rows=blend(D);
   $('#nowSub').textContent=`Today · ${r.pop!=null?Math.round(r.pop/5)*5+'% precip · ':''}updated ${age<1?'just now':age<60?age+' min ago':Math.round(age/60)+' h ago'}`;
   const lab={nws:'NWS 7-day',det:'7 models 16-day',ens:'Ensembles 35-day',sea:'Seasonal 90-day',cl:'30-yr normals'};
   $('#status').innerHTML=Object.keys(lab).map(k=>`<span class="chip ${st[k]?'':'bad'}">${lab[k]}</span>`).join('');
-  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash();roads();
+  DD=D;quick();list();draw();strip();radar(D);trend(D);setHash();roads();regional();remember(loc);
   $('#nwsOffice').href=D.cwa?`https://www.weather.gov/${String(D.cwa).toLowerCase()}/`:'https://www.weather.gov/';$('#nwsOffice').textContent=D.cwa?`NWS ${D.cwa} office`:'Local NWS office';
   const rk=loc;getRecords().then(v=>{if(rk!==loc)return;REC=v;showDay(sel)}).catch(()=>{})}
 
@@ -473,11 +472,26 @@ function radar(D){const z=narrowZoom(),src=`https://embed.ventusky.com/?p=${loc.
   $('#radNws').textContent=st?`NWS radar loop (${st})`:'NWS radar';}
 function narrowZoom(){return innerWidth<500?7:8}
 const ROADS=[['SD','South Dakota 511','https://www.sd511.org/',[[43.55,-96.73],[44.08,-103.23],[44.37,-100.35],[45.46,-98.49]]],['MN','Minnesota 511','https://511mn.org/',[[44.98,-93.27],[44.02,-92.46],[43.62,-95.6],[46.79,-92.1],[47.47,-94.88]]],['IA','Iowa 511','https://511ia.org/',[[41.59,-93.62],[42.5,-96.4],[41.98,-91.67],[41.52,-90.58],[43.15,-93.2]]],['NE','Nebraska 511','https://511.nebraska.gov/',[[41.26,-95.94],[40.81,-96.7],[41.12,-100.77],[42.03,-97.42],[41.86,-103.66]]],['ND','North Dakota road map','https://travel.dot.nd.gov/',[[46.88,-96.79],[46.81,-100.78],[47.93,-97.03],[48.23,-101.3]]],['MO','Missouri traveler map','https://traveler.modot.org/map/',[[39.1,-94.58],[38.63,-90.2],[38.95,-92.33],[39.77,-94.85],[37.21,-93.29]]],['KS','Kansas KanDrive','https://www.kandrive.gov/',[[37.69,-97.34],[39.05,-95.69],[38.88,-99.33],[39.35,-101.71]]],['WI','Wisconsin 511','https://511wi.gov/',[[43.04,-87.9],[43.07,-89.4],[43.8,-91.24],[44.81,-91.5],[46.72,-92.1]]],['IL','Illinois road conditions','https://www.gettingaroundillinois.com/',[[41.88,-87.63],[39.8,-89.65],[42.27,-89.09],[41.51,-90.52],[40.69,-89.59]]]];
-function roads(){const m=/,\s*([A-Z]{2})$/.exec(loc.name||''),home=m&&ST[m[1]]?m[1]:null,ck=Math.cos(loc.lat*Math.PI/180);
-  let L=ROADS.map(r=>({ab:r[0],lab:r[1],url:r[2],d:Math.min(...r[3].map(([la,lo])=>Math.hypot((lo-loc.lon)*ck,la-loc.lat)))})).sort((a,b)=>a.d-b.d);
-  if(home){const i=L.findIndex(r=>r.ab===home);if(i>=0)L.unshift(L.splice(i,1)[0]);else L.unshift({ab:home,lab:ST[home]+' road information',url:`https://www.fhwa.dot.gov/trafficinfo/${home.toLowerCase()}.htm`,d:0})}
-  const near=4;
-  $('#roads').innerHTML='<span>Roads</span>'+L.map((r,i)=>`<a class="${i>=near?'far':''}" href="${r.url}" target="_blank" rel="noopener" aria-label="${esc(r.lab)}">${r.ab}</a>`).join('')}
+const CEN={AL:[32.8,-86.8],AK:[61.4,-150.0],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39.0,-105.5],CT:[41.6,-72.7],DE:[39.0,-75.5],DC:[38.9,-77.0],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],ID:[44.4,-114.6],IL:[40.0,-89.2],IN:[39.9,-86.3],IA:[42.07,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92.0],ME:[45.4,-69.2],MD:[39.0,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47.0,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.8],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43.0,-107.5]};
+const RCC=[['High Plains Climate Center','https://hprcc.unl.edu/','CO KS NE ND SD WY'],['Midwestern Climate Center','https://mrcc.purdue.edu/','IL IN IA KY MI MN MO OH WI'],['Northeast Climate Center','https://www.nrcc.cornell.edu/','ME NH VT MA CT RI DE NY PA NJ MD WV DC'],['Southeast Climate Center','https://sercc.com/','AL FL GA NC SC VA'],['Southern Climate Center','https://srcc.tamu.edu/','AR TN TX LA MS OK'],['Western Climate Center','https://wrcc.dri.edu/','AZ CA ID MT NV NM OR UT WA AK HI']];
+const ADJ=Object.fromEntries('AL:FL GA MS TN|AZ:CA CO NM NV UT|AR:LA MO MS OK TN TX|CA:AZ NV OR|CO:AZ KS NE NM OK UT WY|CT:MA NY RI|DE:MD NJ PA|FL:AL GA|GA:AL FL NC SC TN|ID:MT NV OR UT WA WY|IL:IA IN KY MO WI|IN:IL KY MI OH|IA:IL MN MO NE SD WI|KS:CO MO NE OK|KY:IL IN MO OH TN VA WV|LA:AR MS TX|ME:NH|MD:DE PA VA WV DC|MA:CT NH NY RI VT|MI:IN OH WI|MN:IA ND SD WI|MS:AL AR LA TN|MO:AR IA IL KS KY NE OK TN|MT:ID ND SD WY|NE:CO IA KS MO SD WY|NV:AZ CA ID OR UT|NH:MA ME VT|NJ:DE NY PA|NM:AZ CO OK TX UT|NY:CT MA NJ PA VT|NC:GA SC TN VA|ND:MN MT SD|OH:IN KY MI PA WV|OK:AR CO KS MO NM TX|OR:CA ID NV WA|PA:DE MD NJ NY OH WV|RI:CT MA|SC:GA NC|SD:IA MN MT ND NE WY|TN:AL AR GA KY MO MS NC VA|TX:AR LA NM OK|UT:AZ CO ID NM NV WY|VT:MA NH NY|VA:KY MD NC TN WV DC|WA:ID OR|WV:KY MD OH PA VA|WI:IA IL MI MN|WY:CO ID MT NE SD UT|DC:MD VA|AK:|HI:'.split('|').map(x=>{const[k,v]=x.split(':');return[k,v?v.split(' '):[]]}));
+const homeState=()=>{const m=/,\s*([A-Z]{2})$/.exec(loc.name||'');return m&&ST[m[1]]?m[1]:null};
+function regional(){const h=homeState(),sco=$('#sco'),rcc=$('#rcc');
+  if(h==='SD'){sco.href='https://www.sdstate.edu/agricultural-biosystems-engineering/state-climatologist';sco.textContent='SD State Climate Office'}
+  else{sco.href='https://stateclimate.org/';sco.textContent='State climate offices'}
+  const c=h&&RCC.find(r=>r[2].split(' ').includes(h));
+  if(c){rcc.href=c[1];rcc.textContent=c[0]}else{rcc.href='https://www.ncei.noaa.gov/regional';rcc.textContent='Regional Climate Centers'}}
+function roads(){const home=homeState(),ck=Math.cos(loc.lat*Math.PI/180),dist=(la,lo)=>Math.hypot((lo-loc.lon)*ck,la-loc.lat);
+  const nine=new Set(ROADS.map(r=>r[0]));
+  let L=ROADS.map(r=>({ab:r[0],lab:r[1],url:r[2],d:Math.min(...r[3].map(([la,lo])=>dist(la,lo)))}));
+  for(const[ab,[la,lo]]of Object.entries(CEN))if(!nine.has(ab))L.push({ab,lab:ST[ab]+' road conditions',url:`https://www.fhwa.dot.gov/trafficinfo/${ab.toLowerCase()}.htm`,d:Math.max(0,dist(la,lo)-2.5)});
+  L.sort((a,b)=>a.d-b.d);
+  if(home){const i=L.findIndex(r=>r.ab===home);if(i>0)L.unshift(L.splice(i,1)[0])}
+  const inRegion=home?nine.has(home):L.slice(0,4).every(r=>nine.has(r.ab));
+  if(inRegion)L=L.filter(r=>nine.has(r.ab));
+  else if(home){const nb=new Set([home,...(ADJ[home]||[])]);L=L.filter(r=>nb.has(r.ab))}
+  else L=L.slice(0,6);
+  $('#roads').innerHTML='<span>Roads</span>'+L.map((r,i)=>`<a class="${i>=4?'far':''}" href="${r.url}" target="_blank" rel="noopener" aria-label="${esc(r.lab)}">${r.ab}</a>`).join('')}
 
 function quick(){const n30=rows.slice(0,30).filter(r=>r.norm&&r.hi!=null);
   const dep=n30.length?mean(n30.map(r=>(r.hi-r.norm.hi+r.lo-r.norm.lo)/2)):null;
@@ -596,11 +610,14 @@ svg.addEventListener('pointerdown',scrub);svg.addEventListener('pointermove',e=>
 
 const sheet=$('#sheet'),msg=$('#msg');
 const setLoc=(l)=>{loc=l;REC=null;$('#alerts').innerHTML='';ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
-const openSheet=(first)=>{sheet.classList.add('on');msg.textContent='';$('#res').innerHTML='';$('#shTitle').textContent=first?'Where is this forecast for?':'Location';$('#shIntro').hidden=!first;$('#share').hidden=!!first};
+const openSheet=(first)=>{drawRecent();sheet.classList.add('on');msg.textContent='';$('#res').innerHTML='';$('#shTitle').textContent=first?'Where is this forecast for?':'Location';$('#shIntro').hidden=!first;$('#share').hidden=!!first};
 $('#placeBtn').onclick=()=>openSheet(false);
 $('#close').onclick=()=>sheet.classList.remove('on');
 sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('on')});
-$('#home').onclick=()=>setLoc({...DEF});
+const recents=()=>{const r=ls.get('wx90.recent');return Array.isArray(r)?r:[]};
+function remember(l){if(!l||!l.name||l.name==='My location')return;const r=recents().filter(x=>x.name!==l.name);r.unshift({name:l.name,lat:l.lat,lon:l.lon});ls.set('wx90.recent',r.slice(0,5))}
+function drawRecent(){const r=recents().filter(x=>x.name!==loc.name);$('#recent').innerHTML=r.length?'<p class="msg" style="margin-top:12px">Recent places</p>'+r.map((x,i)=>`<button class="btn2" data-r="${i}">${esc(x.name)}</button>`).join(''):''}
+$('#recent').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=recents().filter(v=>v.name!==loc.name)[+b.dataset.r];if(x)setLoc({name:x.name,lat:x.lat,lon:x.lon})});
 $('#geo').onclick=()=>{if(!navigator.geolocation){msg.textContent='Location is not available in this browser.';return}msg.textContent='Finding you…';
   navigator.geolocation.getCurrentPosition(p=>setLoc({name:'My location',lat:p.coords.latitude,lon:p.coords.longitude,auto:true}),()=>{msg.textContent='Location permission was denied. Search by city instead.'},{timeout:10000,maximumAge:6e5})};
 let found=[];
@@ -619,7 +636,7 @@ addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load(false)});
 (async()=>{let first=false;try{localStorage.setItem('wx90.t','1');first=!localStorage.getItem('wx90.loc')}catch(e){}
   const viaHash=location.hash.length>1&&await fromHash(location.hash);
-  $('#placeName').textContent=loc.name;roads();load(viaHash);
+  $('#placeName').textContent=loc.name;roads();regional();load(viaHash);
   if(first&&!viaHash)openSheet(true)})();
 }
 </script>

@@ -39,6 +39,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .big{font-size:clamp(56px,17vw,84px);line-height:.9;font-weight:600}
 .big small{font-size:.42em;color:var(--mut);font-weight:500}
 .nowtx{padding-bottom:6px}
+.cur{display:flex;align-items:center;gap:14px;padding:6px 0 0;min-height:64px}
+.cur[hidden]{display:none}
+.cbig{flex:none;white-space:nowrap;font-size:clamp(46px,14vw,66px);line-height:.95;font-weight:600}
+.ctx b{display:block;font-size:17px;font-weight:600;line-height:1.2}
+.ctx span{display:block;color:var(--mut);font-size:14px;line-height:1.35;white-space:pre-line}
+.tlab{font-size:13px;color:var(--mut);margin:10px 0 -4px;font-weight:500}
 .nowtx b{display:block;font-size:17px}
 .nowtx span{color:var(--mut);font-size:15px}
 .fig{position:relative;height:clamp(240px,62vw,330px);margin:0 -4px;touch-action:pan-y}
@@ -64,6 +70,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <button class="ibtn" id="refresh" aria-label="Refresh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   </div>
   <div class="alerts" id="alerts" aria-live="polite"></div>
+  <div class="cur" id="cur" hidden aria-live="polite"><div class="cbig n" id="curT">--°</div><div class="ctx"><b id="curTxt">Now</b><span id="curSub"></span></div></div>
+  <div class="tlab" id="tlab" hidden>Today</div>
   <div class="now">
     <div class="big n" id="nowHi">--°<small id="nowLo"> / --°</small></div>
     <div class="nowtx"><b id="nowTxt">Loading forecast…</b><span id="nowSub">Pulling every free source</span></div>
@@ -307,6 +315,28 @@ async function getDrought(){const j=await getJSON('https://services5.arcgis.com/
   if(j.error)throw new Error('drought');const f=(j.features||[]).map(x=>x.attributes||{});
   const dm=f.length?Math.max(...f.map(a=>+a.DM).filter(v=>!isNaN(v))):-1;const dt=f.map(a=>a.MapDate||a.ValidStart).find(Boolean)||null;
   return{dm:isFinite(dm)?dm:-1,date:dt}}
+const CMP=['N','NE','E','SE','S','SW','W','NW'];
+const cF=v=>v==null?null:v*9/5+32,kmh=v=>v==null?null:v/1.609;
+async function nwsNow(){const key=`wx90.obs.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;let st=ls.get(key);
+  if(!st||!Array.isArray(st.ids)){const p=await getJSON(`https://api.weather.gov/points/${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`);
+    const sj=await getJSON(p.properties.observationStations);st={ids:(sj.features||[]).slice(0,3).map(f=>({id:f.properties.stationIdentifier,name:f.properties.name}))};ls.set(key,st)}
+  for(const x of st.ids){try{const o=(await getJSON(`https://api.weather.gov/stations/${encodeURIComponent(x.id)}/observations/latest`,1)).properties;
+      const t=o&&o.temperature&&o.temperature.value;if(t==null)continue;const ts=new Date(o.timestamp);if(isNaN(ts)||Date.now()-ts>2*36e5)continue;
+      return{t:cF(t),feels:cF(o.windChill?.value??o.heatIndex?.value??null),txt:o.textDescription||'',wind:kmh(o.windSpeed?.value),dir:o.windDirection?.value,rh:o.relativeHumidity?.value,ts,src:x.name||x.id}}catch(e){}}
+  throw new Error('no obs')}
+async function omNow(){const j=await getJSON('https://api.open-meteo.com/v1/forecast?'+Q({...base(),wind_speed_unit:'mph',current:'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,relative_humidity_2m'}),2);
+  const c=j.current;if(!c||c.temperature_2m==null)throw new Error('no current');
+  return{t:c.temperature_2m,feels:c.apparent_temperature,txt:WMO[c.weather_code]||'',wind:c.wind_speed_10m,dir:c.wind_direction_10m,rh:c.relative_humidity_2m,ts:new Date(),src:'model estimate'}}
+async function loadCurrent(){const at=loc;let o=null;try{o=await nwsNow()}catch(e){try{o=await omNow()}catch(e2){}}
+  if(at!==loc)return;if(!o){$('#cur').hidden=true;$('#tlab').hidden=true;return}
+  const h=o.ts.getHours(),tm=`${h%12||12}:${pad(o.ts.getMinutes())} ${h<12?'AM':'PM'}`;
+  const bits=[];if(o.feels!=null&&Math.abs(o.feels-o.t)>=2)bits.push(`Feels like ${Math.round(o.feels)}°`);
+  if(o.wind!=null)bits.push(o.wind<1?'Calm':`${o.dir!=null?CMP[Math.round(o.dir/45)%8]+' ':''}${Math.round(o.wind)} mph`);
+  if(o.rh!=null)bits.push(`${Math.round(o.rh)}% humidity`);
+  $('#curT').textContent=Math.round(o.t)+'°';$('#curTxt').textContent='Now'+(o.txt?' · '+o.txt:'');
+  $('#curSub').textContent=(bits.length?bits.join(' · ')+'\n':'')+`As of ${tm} · ${o.src}`;
+  $('#cur').hidden=false;$('#tlab').hidden=false}
+setInterval(()=>{if(document.visibilityState==='visible')loadCurrent()},6e5);
 async function loadAlerts(){const el=$('#alerts'),at=loc;try{const j=await getJSON(`https://api.weather.gov/alerts/active?point=${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`,2);
     if(at!==loc)return;const SEV={Extreme:0,Severe:1,Moderate:2,Minor:3,Unknown:4};
     const a=(j.features||[]).map(f=>f.properties).filter(p=>p&&p.event&&p.status!=='Test').sort((x,y)=>(SEV[x.severity]??4)-(SEV[y.severity]??4));
@@ -348,7 +378,7 @@ async function getClimo(){const key=`wx90.cl.${loc.lat.toFixed(2)},${loc.lon.toF
   const j=await getJSON('https://archive-api.open-meteo.com/v1/archive?'+Q({...base(),start_date:'1996-01-01',end_date:'2025-12-31',daily:DV}),3);
   const v=climo(j);ls.set(key,{t:Date.now(),v});return v}
 
-async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;loadAlerts();
+async function load(force){if(busy)return;busy=true;$('#refresh').style.opacity=.4;loadAlerts();loadCurrent();
   const ck=`wx90.data4.${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;const cached=ls.get(ck);
   if(cached&&cached.today===ymd(new Date())){render(cached.D,cached.st,cached.t);if(!force&&Date.now()-cached.t<36e5){busy=false;$('#refresh').style.opacity=1;return}}
   else{$('#nowTxt').textContent='Loading forecast…'}
@@ -609,7 +639,7 @@ function scrub(e){if(!geo||!rows.length)return;const b=svg.getBoundingClientRect
 svg.addEventListener('pointerdown',scrub);svg.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'&&!e.buttons&&e.pressure===0)return;scrub(e)});
 
 const sheet=$('#sheet'),msg=$('#msg');
-const setLoc=(l)=>{loc=l;REC=null;$('#alerts').innerHTML='';ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
+const setLoc=(l)=>{loc=l;REC=null;$('#alerts').innerHTML='';$('#cur').hidden=true;$('#tlab').hidden=true;ls.set('wx90.loc',loc);sheet.classList.remove('on');rows=[];$('#placeName').textContent=loc.name;$('#list').innerHTML='<p style="color:var(--mut)">Loading 90 days…</p>';load(true)};
 const openSheet=(first)=>{drawRecent();sheet.classList.add('on');msg.textContent='';$('#res').innerHTML='';$('#shTitle').textContent=first?'Where is this forecast for?':'Location';$('#shIntro').hidden=!first;$('#share').hidden=!!first};
 $('#placeBtn').onclick=()=>openSheet(false);
 $('#close').onclick=()=>sheet.classList.remove('on');
@@ -632,7 +662,7 @@ $('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('#refresh').onclick=()=>load(true);
 $('#share').onclick=async()=>{const s=slug(loc.name),u=location.origin+location.pathname+(s&&s!=='my-location'?'#'+s:'');
   try{await navigator.clipboard.writeText(u);msg.textContent='Link copied: '+u}catch(e){msg.textContent='Copy this link: '+u}};
-addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[];REC=null;$('#alerts').innerHTML='';$('#placeName').textContent=loc.name;load(true)}});
+addEventListener('hashchange',async()=>{if(await fromHash(location.hash)){rows=[];REC=null;$('#alerts').innerHTML='';$('#cur').hidden=true;$('#tlab').hidden=true;$('#placeName').textContent=loc.name;load(true)}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load(false)});
 (async()=>{let first=false;try{localStorage.setItem('wx90.t','1');first=!localStorage.getItem('wx90.loc')}catch(e){}
   const viaHash=location.hash.length>1&&await fromHash(location.hash);
